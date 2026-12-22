@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Börsenstrompreis DE</title>
+  <meta name="description" content="Aktuelle deutsche Day-Ahead-Börsenstrompreise von Energy-Charts">
+  
+  <!-- iOS / Safari PWA Optimierung -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Strompreis">
+  <meta name="theme-color" content="#007AFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)">
+  
+  <!-- Inline App-Icon für iOS Home-Bildschirm (SVG als Data-URI) -->
+  <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect width='180' height='180' rx='40' fill='%23007AFF'/><path d='M105 30L45 100h45l-15 50 60-70H90z' fill='%23FFFFFF'/></svg>">
+  <link rel="manifest" href="manifest.json">
+
+  <style>
+    :root {
+      --bg: #f2f2f7;
+      --card: #ffffff;
+      --text: #000000;
+      --text-sec: #6c6c70;
+      --border: #e5e5ea;
+      --accent: #007aff;
+      --green: #34c759;
+      --yellow: #ff9500;
+      --red: #ff3b30;
+      --neg: #af52de;
+      --shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+      --radius: 16px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #000000;
+        --card: #1c1c1e;
+        --text: #ffffff;
+        --text-sec: #8e8e93;
+        --border: #2c2c2e;
+        --accent: #0a84ff;
+        --green: #30d158;
+        --yellow: #ff9f0a;
+        --red: #ff453a;
+        --neg: #bf5af2;
+        --shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      padding: env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 24px) 16px;
+      line-height: 1.4;
+    }
+
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 0 12px 0;
+    }
+
+    h1 {
+      font-size: 24px;
+      font-weight: 700;
+      margin: 0;
+      letter-spacing: -0.5px;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    button.icon-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+    }
+
+    button.icon-btn:active {
+      opacity: 0.7;
+      transform: scale(0.95);
+    }
+
+    .spinning {
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      100% { transform: rotate(360deg); }
+    }
+
+    .banner {
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      margin-bottom: 14px;
+      display: none;
+      font-weight: 500;
+    }
+
+    .banner.error {
+      background: rgba(255, 59, 48, 0.15);
+      color: var(--red);
+      border: 1px solid rgba(255, 59, 48, 0.3);
+      display: block;
+    }
+
+    .banner.info {
+      background: rgba(255, 149, 0, 0.15);
+      color: var(--yellow);
+      border: 1px solid rgba(255, 149, 0, 0.3);
+      display: block;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+    }
+
+    /* Hero Current Price */
+    .hero {
+      text-align: center;
+      padding: 20px 16px;
+    }
+
+    .hero-label {
+      font-size: 13px;
+      color: var(--text-sec);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-weight: 600;
+    }
+
+    .hero-price {
+      font-size: 56px;
+      font-weight: 800;
+      letter-spacing: -2px;
+      margin: 4px 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hero-unit {
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--text-sec);
+      letter-spacing: 0;
+    }
+
+    .hero-meta {
+      font-size: 13px;
+      color: var(--text-sec);
+      margin-top: 6px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-top: 8px;
+    }
+
+    .badge.neg { background: rgba(175, 82, 222, 0.15); color: var(--neg); }
+    .badge.low { background: rgba(52, 199, 89, 0.15); color: var(--green); }
+    .badge.mid { background: rgba(255, 149, 0, 0.15); color: var(--yellow); }
+    .badge.high { background: rgba(255, 59, 48, 0.15); color: var(--red); }
+
+    /* Range Selector */
+    .range-scroll {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 12px;
+      scrollbar-width: none;
+    }
+    .range-scroll::-webkit-scrollbar { display: none; }
+
+    .range-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .range-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .custom-dates {
+      display: none;
+      gap: 8px;
+      margin-bottom: 14px;
+      align-items: center;
+      background: var(--card);
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .custom-dates.show { display: flex; flex-wrap: wrap; }
+    .custom-dates input[type="date"] {
+      flex: 1;
+      min-width: 120px;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    /* Chart */
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+      min-height: 24px;
+    }
+
+    .chart-tooltip-val {
+      font-size: 18px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .chart-tooltip-time {
+      font-size: 13px;
+      color: var(--text-sec);
+    }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 240px;
+      touch-action: none;
+    }
+
+    svg#chart {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 10px;
+      text-align: center;
+      box-shadow: var(--shadow);
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--text-sec);
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    .stat-val {
+      font-size: 17px;
+      font-weight: 700;
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-sub {
+      font-size: 11px;
+      color: var(--text-sec);
+      margin-top: 2px;
+    }
+
+    /* Settings Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 100;
+    }
+
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: var(--card);
+      width: 100%;
+      max-width: 600px;
+      border-radius: 24px 24px 0 0;
+      padding: 20px 20px calc(env(safe-area-inset-bottom) + 24px) 20px;
+      border-top: 1px solid var(--border);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .modal-title { font-size: 18px; font-weight: 700; margin: 0; }
+
+    .form-group { margin-bottom: 16px; }
+    .form-group label {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .form-group input[type="number"] {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 16px;
+    }
+
+    .form-hint {
+      font-size: 12px;
+      color: var(--text-sec);
+      margin-top: 6px;
+    }
+
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 14px;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-sec);
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>⚡ Strompreis DE</h1>
+      <div class="header-actions">
+        <button class="icon-btn" id="btnRefresh" title="Aktualisieren" aria-label="Aktualisieren">↻</button>
+        <button class="icon-btn" id="btnSettings" title="Einstellungen" aria-label="Einstellungen">⚙</button>
+      </div>
+    </header>
+
+    <div id="statusBanner" class="banner"></div>
+
+    <!-- Aktueller Preis -->
+    <div class="card hero">
+      <div class="hero-label" id="heroLabel">Aktueller Börsenpreis</div>
+      <div class="hero-price" id="heroPrice">--<span class="hero-unit"> ct/kWh</span></div>
+      <div id="heroBadge" class="badge" style="display:none;"></div>
+      <div class="hero-meta" id="heroMeta">Lade Daten...</div>
+    </div>
+
+    <!-- Zeitraum-Auswahl -->
+    <div class="range-scroll" id="rangeSelector">
+      <button class="range-btn active" data-range="today">Heute</button>
+      <button class="range-btn" data-range="tomorrow">Morgen</button>
+      <button class="range-btn" data-range="last24">Letzte 24h</button>
+      <button class="range-btn" data-range="next24">Nächste 24h</button>
+      <button class="range-btn" data-range="last7">Letzte 7 Tage</button>
+      <button class="range-btn" data-range="custom">Benutzerdefiniert</button>
+    </div>
+
+    <div class="custom-dates" id="customDates">
+      <input type="date" id="dateStart">
+      <span>bis</span>
+      <input type="date" id="dateEnd">
+      <button class="range-btn active" id="btnApplyCustom">Laden</button>
+    </div>
+
+    <!-- Diagramm -->
+    <div class="card">
+      <div class="chart-header">
+        <span class="chart-tooltip-val" id="tooltipVal">Berühre das Diagramm</span>
+        <span class="chart-tooltip-time" id="tooltipTime"></span>
+      </div>
+      <div class="chart-wrap" id="chartWrap">
+        <svg id="chart"></svg>
+      </div>
+    </div>
+
+    <!-- Statistiken -->
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-label">Durchschnitt</div>
+        <div class="stat-val" id="statAvg">--</div>
+        <div class="stat-sub">ct/kWh</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Tiefstpreis</div>
+        <div class="stat-val" id="statMin" style="color:var(--green)">--</div>
+        <div class="stat-sub" id="statMinTime">--:--</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Höchstpreis</div>
+        <div class="stat-val" id="statMax" style="color:var(--red)">--</div>
+        <div class="stat-sub" id="statMaxTime">--:--</div>
+      </div>
+    </div>
+
+    <footer>
+      Datenquelle: Energy-Charts API (Fraunhofer ISE)<br>
+      <span id="lastUpdated">Noch nicht aktualisiert</span>
+    </footer>
+  </div>
+
+  <!-- Einstellungen Modal -->
+  <div class="modal-overlay" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">Einstellungen</h2>
+        <button class="icon-btn" id="btnCloseSettings">✕</button>
+      </div>
+      <div class="form-group">
+        <div class="toggle-row">
+          <label for="toggleMarkup" style="margin:0;">Aufschlag (Steuern, Netzentgelte) addieren</label>
+          <input type="checkbox" id="toggleMarkup" style="width:22px;height:22px;">
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="inputMarkup">Aufschlag in ct/kWh (Brutto oder Netto)</label>
+        <input type="number" id="inputMarkup" step="0.01" placeholder="z.B. 18.50">
+        <div class="form-hint">Dieser Wert wird auf den Börsenpreis (ct/kWh) aufgeschlagen.</div>
+      </div>
+      <div class="form-group">
+        <div class="toggle-row">
+          <label for="toggleAutoRefresh" style="margin:0;">Automatisch aktualisieren (alle 15 Min.)</label>
+          <input type="checkbox" id="toggleAutoRefresh" style="width:22px;height:22px;">
+        </div>
+      </div>
+      <button class="btn-primary" id="btnSaveSettings">Speichern</button>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = "https://api.energy-charts.info/price?bzn=DE-LU";
+    const CACHE_KEY = "strompreis_de_cache_v1";
+    const SETTINGS_KEY = "strompreis_de_settings_v1";
+
+    let settings = JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {
+      useMarkup: false,
+      markup: 0,
+      autoRefresh: true
+    };
+
+    let currentRange = "today";
+    let currentData = []; // Array of { ts: number (ms), price: number (ct/kWh) }
+    let autoRefreshTimer = null;
+
+    // Elemente
+    const heroPrice = document.getElementById("heroPrice");
+    const heroLabel = document.getElementById("heroLabel");
+    const heroBadge = document.getElementById("heroBadge");
+    const heroMeta = document.getElementById("heroMeta");
+    const statusBanner = document.getElementById("statusBanner");
+    const lastUpdatedEl = document.getElementById("lastUpdated");
+    const btnRefresh = document.getElementById("btnRefresh");
+    const chartSvg = document.getElementById("chart");
+    const chartWrap = document.getElementById("chartWrap");
+    const tooltipVal = document.getElementById("tooltipVal");
+    const tooltipTime = document.getElementById("tooltipTime");
+
+    // Datumsformatierer (Deutsche Ortszeit)
+    const fmtTime = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
+    const fmtDateTime = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
+    const fmtDateShort = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", timeZone: "Europe/Berlin" });
+
+    function toISODateLocal(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function showBanner(msg, type = "error") {
+      if (!msg) {
+        statusBanner.className = "banner";
+        statusBanner.textContent = "";
+        return;
+      }
+      statusBanner.className = `banner ${type}`;
+      statusBanner.textContent = msg;
+    }
+
+    function getAdjustedPrice(rawCt) {
+      return settings.useMarkup ? rawCt + parseFloat(settings.markup || 0) : rawCt;
+    }
+
+    function getPriceColor(val, min, max) {
+      if (val < 0) return "var(--neg)";
+      if (max === min) return "var(--accent)";
+      const ratio = (val - min) / (max - min);
+      if (ratio <= 0.35) return "var(--green)";
+      if (ratio <= 0.7) return "var(--yellow)";
+      return "var(--red)";
+    }
+
+    // API URL basierend auf Zeitraum
+    function buildUrl(range) {
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      let start, end;
+
+      if (range === "today") {
+        start = today;
+        end = today;
+      } else if (range === "tomorrow") {
+        start = new Date(today); start.setDate(start.getDate() + 1);
+        end = start;
+      } else if (range === "last24") {
+        start = new Date(today); start.setDate(start.getDate() - 1);
+        end = today;
+      } else if (range === "next24") {
+        start = today;
+        end = new Date(today); end.setDate(end.getDate() + 1);
+      } else if (range === "last7") {
+        start = new Date(today); start.setDate(start.getDate() - 6);
+        end = today;
+      } else if (range === "custom") {
+        const sVal = document.getElementById("dateStart").value;
+        const eVal = document.getElementById("dateEnd").value;
+        if (!sVal || !eVal) return null;
+        return `${API_BASE}&start=${sVal}&end=${eVal}`;
+      }
+      return `${API_BASE}&start=${toISODateLocal(start)}&end=${toISODateLocal(end)}`;
+    }
+
+    async function fetchData() {
+      const url = buildUrl(currentRange);
+      if (!url) {
+        showBanner("Bitte gültigen Zeitraum wählen.", "error");
+        return;
+      }
+
+      btnRefresh.classList.add("spinning");
+      showBanner("");
+
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`API-Fehler (${res.status}): Daten konnten nicht geladen werden.`);
+        const json = await res.json();
+
+        if (!json.unix_seconds || !json.price || json.unix_seconds.length === 0) {
+          if (currentRange === "tomorrow") {
+            showBanner("Die Day-Ahead-Preise für morgen sind noch nicht veröffentlicht (üblicherweise ab ca. 13:00 Uhr verfügbar).", "info");
+          } else {
+            showBanner("Für den gewählten Zeitraum liegen keine Daten vor.", "info");
+          }
+          currentData = [];
+          renderAll();
+          return;
+        }
+
+        // Umrechnung EUR/MWh -> ct/kWh (Faktor 0.1)
+        let parsed = json.unix_seconds.map((sec, i) => ({
+          ts: sec * 1000,
+          rawPrice: json.price[i] !== null ? json.price[i] * 0.1 : null
+        })).filter(d => d.rawPrice !== null);
+
+        // Exaktes Filtern für letzte/nächste 24h
+        const nowMs = Date.now();
+        if (currentRange === "last24") {
+          parsed = parsed.filter(d => d.ts >= nowMs - 24 * 3600 * 1000 && d.ts <= nowMs);
+        } else if (currentRange === "next24") {
+          parsed = parsed.filter(d => d.ts >= nowMs - 3600 * 1000 && d.ts <= nowMs + 24 * 3600 * 1000);
+        }
+
+        currentData = parsed;
+        
+        // Cache speichern
+        localStorage.setItem(CACHE_KEY, JSON.stringify({
+          range: currentRange,
+          timestamp: nowMs,
+          data: parsed
+        }));
+
+        lastUpdatedEl.textContent = "Zuletzt aktualisiert: " + fmtDateTime.format(new Date(nowMs)) + " Uhr";
+        renderAll();
+
+      } catch (err) {
+        // Offline / Fehler -> Cache laden
+        const cached = localStorage.getItem(CACHE_KEY);
+        if (cached) {
+          const cObj = JSON.parse(cached);
+          currentData = cObj.data;
+          showBanner(`Keine Verbindung. Zeige gespeicherte Daten vom ${fmtDateTime.format(new Date(cObj.timestamp))} Uhr.`, "info");
+          lastUpdatedEl.textContent = "Offline-Modus (Cache)";
+          renderAll();
+        } else {
+          showBanner("Fehler beim Laden der Daten: " + err.message, "error");
+        }
+      } finally {
+        btnRefresh.classList.remove("spinning");
+      }
+    }
+
+    function renderAll() {
+      if (!currentData || currentData.length === 0) {
+        heroPrice.innerHTML = `--<span class="hero-unit"> ct/kWh</span>`;
+        heroBadge.style.display = "none";
+        heroMeta.textContent = "Keine Daten";
+        document.getElementById("statAvg").textContent = "--";
+        document.getElementById("statMin").textContent = "--";
+        document.getElementById("statMax").textContent = "--";
+        chartSvg.innerHTML = "";
+        return;
+      }
+
+      const values = currentData.map(d => getAdjustedPrice(d.rawPrice));
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      const avg = values.reduce((a, b) => a + b, 0) / values.length;
+
+      const minIdx = values.indexOf(min);
+      const maxIdx = values.indexOf(max);
+
+      // Aktuellen Zeitraum finden
+      const nowMs = Date.now();
+      let currentIdx = -1;
+      for (let i = 0; i < currentData.length; i++) {
+        const nextTs = i + 1 < currentData.length ? currentData[i + 1].ts : currentData[i].ts + 3600000;
+        if (nowMs >= currentData[i].ts && nowMs < nextTs) {
+          currentIdx = i;
+          break;
+        }
+      }
+
+      // Hero aktualisieren
+      const displayIdx = currentIdx !== -1 ? currentIdx : 0;
+      const displayVal = values[displayIdx];
+      const displayColor = getPriceColor(displayVal, min, max);
+      
+      heroLabel.textContent = currentIdx !== -1 
+        ? (settings.useMarkup ? "Aktueller Preis (inkl. Aufschlag)" : "Aktueller Börsenpreis") 
+        : "Erster Preis im Zeitraum";
+      heroPrice.innerHTML = `<span style="color:${displayColor}">${displayVal.toFixed(2).replace(".", ",")}</span><span class="hero-unit"> ct/kWh</span>`;
+      
+      heroBadge.style.display = "inline-block";
+      if (displayVal < 0) {
+        heroBadge.className = "badge neg";
+        heroBadge.textContent = "NEGATIVER STROMPREIS";
+      } else if (displayVal === min) {
+        heroBadge.className = "badge low";
+        heroBadge.textContent = "GÜNSTIGSTER ZEITRAUM";
+      } else if (displayVal === max) {
+        heroBadge.className = "badge high";
+        heroBadge.textContent = "TEUERSTER ZEITRAUM";
+      } else {
+        heroBadge.className = "badge mid";
+        heroBadge.textContent = settings.useMarkup ? `inkl. ${Number(settings.markup).toFixed(2).replace(".", ",")} ct Aufschlag` : "Börsenpreis (Netto)";
+      }
+
+      const resMinutes = currentData.length > 1 ? Math.round((currentData[1].ts - currentData[0].ts) / 60000) : 60;
+      heroMeta.textContent = `${fmtDateTime.format(new Date(currentData[displayIdx].ts))} Uhr · Auflösung: ${resMinutes} Min.`;
+
+      // Statistiken
+      document.getElementById("statAvg").textContent = avg.toFixed(2).replace(".", ",");
+      document.getElementById("statMin").textContent = min.toFixed(2).replace(".", ",");
+      document.getElementById("statMinTime").textContent = fmtDateTime.format(new Date(currentData[minIdx].ts));
+      document.getElementById("statMax").textContent = max.toFixed(2).replace(".", ",");
+      document.getElementById("statMaxTime").textContent = fmtDateTime.format(new Date(currentData[maxIdx].ts));
+
+      renderChart(values, min, max, currentIdx, minIdx, maxIdx);
+    }
+
+    function renderChart(values, min, max, currentIdx, minIdx, maxIdx) {
+      const w = chartWrap.clientWidth || 320;
+      const h = chartWrap.clientHeight || 240;
+      const pad = { top: 20, right: 12, bottom: 28, left: 38 };
+      const cw = w - pad.left - pad.right;
+      const ch = h - pad.top - pad.bottom;
+
+      const yMin = Math.min(min, 0);
+      const yMax = Math.max(max, yMin + 1);
+      const yRange = yMax - yMin || 1;
+
+      const getX = i => pad.left + (i / (values.length - 1 || 1)) * cw;
+      const getY = v => pad.top + ch - ((v - yMin) / yRange) * ch;
+
+      let svg = `<defs>
+        <linearGradient id="priceGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--red)"/>
+          <stop offset="50%" stop-color="var(--yellow)"/>
+          <stop offset="100%" stop-color="var(--green)"/>
+        </linearGradient>
+      </defs>`;
+
+      // Y-Achsen Linien
+      const steps = 4;
+      for (let i = 0; i <= steps; i++) {
+        const val = yMin + (yRange / steps) * i;
+        const y = getY(val);
+        svg += `<line x1="${pad.left}" y1="${y}" x2="${w - pad.right}" y2="${y}" stroke="var(--border)" stroke-dasharray="3,3" stroke-width="1"/>`;
+        svg += `<text x="${pad.left - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--text-sec)">${val.toFixed(0)}</text>`;
+      }
+
+      // Nulllinie hervorheben bei negativen Preisen
+      if (min < 0) {
+        const y0 = getY(0);
+        svg += `<line x1="${pad.left}" y1="${y0}" x2="${w - pad.right}" y2="${y0}" stroke="var(--neg)" stroke-width="1.5" stroke-dasharray="4,2"/>`;
+      }
+
+      // Günstigster & Teuerster Punkt Hintergrund-Highlight
+      const xMin = getX(minIdx), yMinP = getY(values[minIdx]);
+      const xMax = getX(maxIdx), yMaxP = getY(values[maxIdx]);
+      svg += `<circle cx="${xMin}" cy="${yMinP}" r="7" fill="var(--green)" opacity="0.25"/>`;
+      svg += `<circle cx="${xMax}" cy="${yMaxP}" r="7" fill="var(--red)" opacity="0.25"/>`;
+
+      // Linienpfad
+      let pathD = "";
+      for (let i = 0; i < values.length; i++) {
+        const x = getX(i);
+        const y = getY(values[i]);
+        pathD += (i === 0 ? `M ${x} ${y}` : ` L ${x} ${y}`);
+      }
+      svg += `<path d="${pathD}" fill="none" stroke="url(#priceGrad)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+      // Aktuelle Uhrzeit markieren
+      if (currentIdx !== -1) {
+        const cx = getX(currentIdx);
+        const cy = getY(values[currentIdx]);
+        svg += `<line x1="${cx}" y1="${pad.top}" x2="${cx}" y2="${h - pad.bottom}" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4,3"/>`;
+        svg += `<circle cx="${cx}" cy="${cy}" r="5" fill="var(--accent)" stroke="var(--card)" stroke-width="2"/>`;
+      }
+
+      // X-Achsen Beschriftung (Start, Mitte, Ende)
+      const labelIdxs = [0, Math.floor((values.length - 1) / 2), values.length - 1];
+      labelIdxs.forEach(idx => {
+        const x = getX(idx);
+        const d = new Date(currentData[idx].ts);
+        const txt = currentData.length > 48 ? fmtDateShort.format(d) : fmtTime.format(d);
+        svg += `<text x="${x}" y="${h - 8}" text-anchor="middle" font-size="11" fill="var(--text-sec)">${txt}</text>`;
+      });
+
+      // Interaktiver Cursor
+      svg += `<line id="cursorLine" x1="0" y1="${pad.top}" x2="0" y2="${h - pad.bottom}" stroke="var(--text)" stroke-width="1" opacity="0"/>`;
+      svg += `<circle id="cursorDot" cx="0" cy="0" r="6" fill="var(--text)" stroke="var(--card)" stroke-width="2" opacity="0"/>`;
+
+      chartSvg.innerHTML = svg;
+
+      // Touch & Maus Interaktion
+      const handleMove = (clientX) => {
+        const rect = chartSvg.getBoundingClientRect();
+        let x = clientX - rect.left;
+        let idx = Math.round(((x - pad.left) / cw) * (values.length - 1));
+        idx = Math.max(0, Math.min(values.length - 1, idx));
+
+        const cx = getX(idx);
+        const cy = getY(values[idx]);
+        const cLine = document.getElementById("cursorLine");
+        const cDot = document.getElementById("cursorDot");
+        if (cLine && cDot) {
+          cLine.setAttribute("x1", cx); cLine.setAttribute("x2", cx); cLine.setAttribute("opacity", "0.5");
+          cDot.setAttribute("cx", cx); cDot.setAttribute("cy", cy); cDot.setAttribute("opacity", "1");
+          cDot.setAttribute("fill", getPriceColor(values[idx], min, max));
+        }
+        tooltipVal.textContent = `${values[idx].toFixed(2).replace(".", ",")} ct/kWh`;
+        tooltipVal.style.color = getPriceColor(values[idx], min, max);
+        tooltipTime.textContent = fmtDateTime.format(new Date(currentData[idx].ts)) + " Uhr";
+      };
+
+      const handleEnd = () => {
+        const cLine = document.getElementById("cursorLine");
+        const cDot = document.getElementById("cursorDot");
+        if (cLine && cDot) {
+          cLine.setAttribute("opacity", "0");
+          cDot.setAttribute("opacity", "0");
+        }
+        tooltipVal.textContent = "Berühre das Diagramm";
+        tooltipVal.style.color = "var(--text)";
+        tooltipTime.textContent = "";
+      };
+
+      chartWrap.ontouchstart = e => handleMove(e.touches[0].clientX);
+      chartWrap.ontouchmove = e => { e.preventDefault(); handleMove(e.touches[0].clientX); };
+      chartWrap.ontouchend = handleEnd;
+      chartWrap.onmousemove = e => handleMove(e.clientX);
+      chartWrap.onmouseleave = handleEnd;
+    }
+
+    // Event Listener
+    document.querySelectorAll("#rangeSelector .range-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#rangeSelector .range-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentRange = btn.dataset.range;
+        const customBox = document.getElementById("customDates");
+        if (currentRange === "custom") {
+          customBox.classList.add("show");
+          if (!document.getElementById("dateStart").value) {
+            const today = toISODateLocal(new Date());
+            document.getElementById("dateStart").value = today;
+            document.getElementById("dateEnd").value = today;
+          }
+        } else {
+          customBox.classList.remove("show");
+          fetchData();
+        }
+      });
+    });
+
+    document.getElementById("btnApplyCustom").addEventListener("click", fetchData);
+    btnRefresh.addEventListener("click", fetchData);
+
+    // Einstellungen Modal
+    const modal = document.getElementById("settingsModal");
+    document.getElementById("btnSettings").addEventListener("click", () => {
+      document.getElementById("toggleMarkup").checked = settings.useMarkup;
+      document.getElementById("inputMarkup").value = settings.markup;
+      document.getElementById("toggleAutoRefresh").checked = settings.autoRefresh;
+      modal.classList.add("open");
+    });
+    document.getElementById("btnCloseSettings").addEventListener("click", () => modal.classList.remove("open"));
+    document.getElementById("btnSaveSettings").addEventListener("click", () => {
+      settings.useMarkup = document.getElementById("toggleMarkup").checked;
+      settings.markup = parseFloat(document.getElementById("inputMarkup").value) || 0;
+      settings.autoRefresh = document.getElementById("toggleAutoRefresh").checked;
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      modal.classList.remove("open");
+      setupAutoRefresh();
+      renderAll();
+    });
+
+    function setupAutoRefresh() {
+      if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+      if (settings.autoRefresh) {
+        autoRefreshTimer = setInterval(fetchData, 15 * 60 * 1000);
+      }
+    }
+
+    // Service Worker registrieren
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+
+    window.addEventListener("resize", renderAll);
+
+    // Start
+    setupAutoRefresh();
+    fetchData();
+  </script>
+</body>
+</html>
